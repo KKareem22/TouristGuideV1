@@ -24,12 +24,18 @@ namespace TouristGuide.API.Controllers
         [ProducesResponseType(typeof(IReadOnlyList<ReviewDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetForEntity(
-            [FromQuery] string referenceType,
-            [FromQuery] int    referenceId)
+             [FromQuery] string referenceType,
+             [FromQuery] int referenceId)
         {
             try
             {
-                var reviews = await _reviewService.GetForEntityAsync(referenceType, referenceId);
+                string? currentUserId = User?.Identity?.IsAuthenticated == true
+                    ? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                      ?? User.FindFirst("sub")?.Value
+                      ?? User.FindFirst("userId")?.Value
+                    : null;
+
+                var reviews = await _reviewService.GetForEntityAsync(referenceType, referenceId, currentUserId);
                 return Ok(reviews);
             }
             catch (Exception ex)

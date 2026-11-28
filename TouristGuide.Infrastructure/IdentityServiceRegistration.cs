@@ -61,6 +61,8 @@ namespace TouristGuide.Infrastructure
             // 5. Register AuthService + ProfileService
             services.AddScoped<IAuthService,    AuthService>();
             services.AddScoped<IProfileService, ProfileService>();
+            //6. Register UserLookupService
+            services.AddScoped<IUserLookupService, UserLookupService>();
 
             return services;
         }

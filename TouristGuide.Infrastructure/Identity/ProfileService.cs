@@ -152,6 +152,9 @@ namespace TouristGuide.Infrastructure.Identity
             {
                 Id = guide.Id,
                 UserId = guide.UserId,
+                FirstName = dto.FirstName,
+                LastName = dto.LastName,
+                FullName = dto.FullName,
                 Bio = guide.Bio,
                 Location = guide.Location,
                 Languages = guide.Languages,
