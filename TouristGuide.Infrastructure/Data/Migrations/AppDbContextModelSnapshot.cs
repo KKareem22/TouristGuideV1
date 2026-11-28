@@ -1294,7 +1294,8 @@ namespace TouristGuide.Infrastructure.Data.Migrations
                     b.HasIndex("TouristProfileId");
 
                     b.HasIndex("UserId", "EntityType", "EntityId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("UserFavorites");
                 });

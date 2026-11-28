@@ -8,9 +8,10 @@ namespace TouristGuide.Infrastructure.Data.Configurations
     {
         public void Configure(EntityTypeBuilder<UserFavorite> builder)
         {
-            // Prevent same user saving the same entity twice
+            // Prevent same user saving the same entity twice among active (non-deleted) favorites
             builder.HasIndex(uf => new { uf.UserId, uf.EntityType, uf.EntityId })
-                   .IsUnique();
+                   .IsUnique()
+                   .HasFilter("[IsDeleted] = 0");
 
             builder.HasOne(uf => uf.TouristProfile)
                    .WithMany(t => t.Favorites)
