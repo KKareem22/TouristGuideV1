@@ -1,5 +1,6 @@
 using TouristGuide.Application.DTOs.Trip;
 using TouristGuide.Application.Interfaces;
+using TouristGuide.Application.Specification;
 using TouristGuide.Domain.Entities;
 using TouristGuide.Domain.Enums;
 using TouristGuide.Domain.Interfaces;
@@ -20,20 +21,17 @@ namespace TouristGuide.Application.Services
                 ?? throw new Exception("Tourist profile not found.");
 
             var repo = _uow.GetRepository<Trip, int>();
-            var all = await repo.GetAllAsync();
-            var now = DateTime.UtcNow;
-            var filtered = all.Where(t => t.TouristProfileId == profile.Id && !t.IsDeleted);
-            filtered = upcoming
-                ? filtered.Where(t => t.EndDate >= now)
-                : filtered.Where(t => t.EndDate < now);
+            var spec = new TripDetailsSpecification(profile.Id, upcoming, DateTime.UtcNow);
+            var trips = await repo.GetAllAsync(spec);
 
-            return filtered.OrderBy(t => t.StartDate).Select(MapToDto).ToList();
+            return trips.Select(MapToDto).ToList();
         }
 
         public async Task<TripDto?> GetByIdAsync(int id)
         {
             var repo = _uow.GetRepository<Trip, int>();
-            var trip = await repo.GetByIdAsync(id);
+            var spec = new TripDetailsSpecification(id);
+            var trip = await repo.GetByIdAsync(spec);
             return trip is null ? null : MapToDto(trip);
         }
 
@@ -47,11 +45,15 @@ namespace TouristGuide.Application.Services
             var repo = _uow.GetRepository<Trip, int>();
             var entity = new Trip
             {
-                Name = dto.Name, StartDate = dto.StartDate, EndDate = dto.EndDate,
-                TravelerCount = dto.TravelerCount, CoverImageUrl = dto.CoverImageUrl,
+                Name = dto.Name,
+                StartDate = dto.StartDate,
+                EndDate = dto.EndDate,
+                TravelerCount = dto.TravelerCount,
+                CoverImageUrl = dto.CoverImageUrl,
                 EstimatedBudgetPerPerson = dto.EstimatedBudgetPerPerson,
                 IsAiGenerated = dto.IsAiGenerated,
-                Status = TripStatus.Planned, TouristProfileId = profile.Id
+                Status = TripStatus.Planned,
+                TouristProfileId = profile.Id
             };
             repo.Add(entity);
             await _uow.SaveChangesAsync();
@@ -62,8 +64,10 @@ namespace TouristGuide.Application.Services
         {
             var repo = _uow.GetRepository<Trip, int>();
             var entity = await repo.GetByIdAsync(id) ?? throw new Exception($"Trip {id} not found.");
-            entity.Name = dto.Name; entity.StartDate = dto.StartDate;
-            entity.EndDate = dto.EndDate; entity.TravelerCount = dto.TravelerCount;
+            entity.Name = dto.Name;
+            entity.StartDate = dto.StartDate;
+            entity.EndDate = dto.EndDate;
+            entity.TravelerCount = dto.TravelerCount;
             entity.CoverImageUrl = dto.CoverImageUrl;
             entity.EstimatedBudgetPerPerson = dto.EstimatedBudgetPerPerson;
             entity.UpdatedAt = DateTime.UtcNow;
@@ -83,10 +87,38 @@ namespace TouristGuide.Application.Services
 
         private static TripDto MapToDto(Trip t) => new()
         {
-            Id = t.Id, Name = t.Name, StartDate = t.StartDate, EndDate = t.EndDate,
-            Status = t.Status.ToString(), TravelerCount = t.TravelerCount,
-            CoverImageUrl = t.CoverImageUrl, EstimatedBudgetPerPerson = t.EstimatedBudgetPerPerson,
-            IsAiGenerated = t.IsAiGenerated
+            Id = t.Id,
+            Name = t.Name,
+            StartDate = t.StartDate,
+            EndDate = t.EndDate,
+            Status = t.Status.ToString(),
+            TravelerCount = t.TravelerCount,
+            CoverImageUrl = t.CoverImageUrl,
+            EstimatedBudgetPerPerson = t.EstimatedBudgetPerPerson,
+            IsAiGenerated = t.IsAiGenerated,
+            TripDays = t.TripDays?
+                .OrderBy(d => d.DayNumber)
+                .Select(d => new TripDayDto
+                {
+                    Id = d.Id,
+                    DayNumber = d.DayNumber,
+                    Date = d.Date,
+                    DayTitle = d.DayTitle,
+                    ItineraryItems = d.ItineraryItems?
+                        .OrderBy(i => i.StartTime)
+                        .Select(i => new ItineraryItemDto
+                        {
+                            Id = i.Id,
+                            StartTime = i.StartTime.ToString(@"hh\:mm"),
+                            Title = i.Title,
+                            Description = i.Description,
+                            EstimatedCost = i.EstimatedCost,
+                            IconType = i.IconType,
+                            ItemType = i.ItemType.ToString()
+                        })
+                        .ToList() ?? new List<ItineraryItemDto>()
+                })
+                .ToList() ?? new List<TripDayDto>()
         };
     }
 }

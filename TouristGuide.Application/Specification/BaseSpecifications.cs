@@ -30,6 +30,12 @@ namespace TouristGuide.Application.Specification
         {
             IncludeExpressions.Add(includeExpression);
         }
+        public List<string> IncludeStrings { get; } = new();
+
+        protected void AddInclude(string includeString)
+        {
+            IncludeStrings.Add(includeString);
+        }
 
         protected void ApplyPagination(int skip, int take)
         {

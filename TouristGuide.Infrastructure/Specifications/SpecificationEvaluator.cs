@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using TouristGuide.Application.Specification;
 using TouristGuide.Domain.Common;
 using TouristGuide.Domain.Interfaces;
 
@@ -21,7 +22,13 @@ namespace TouristGuide.Infrastructure.Specifications
             {
                 query = spec.IncludeExpressions.Aggregate(query, (current, include) => current.Include(include));
             }
+           
 
+            // 2.b تطبيق العلاقات المتداخلة (ThenInclude عبر IncludeStrings)
+            if (spec is BaseSpecifications<TEntity, TKey> baseSpec && baseSpec.IncludeStrings.Any())
+            {
+                query = baseSpec.IncludeStrings.Aggregate(query, (current, include) => current.Include(include));
+            }
             // 3. تطبيق الترتيب (OrderBy)
             if (spec.OrderBy != null)
             {
