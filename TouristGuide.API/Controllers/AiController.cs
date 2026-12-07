@@ -89,6 +89,25 @@ namespace TouristGuide.API.Controllers
             }
         }
 
+        // GET: api/Ai/chat/sessions
+        // Retrieves all chat sessions belonging to the current tourist for the chat sidebar.
+        [HttpGet("chat/sessions")]
+        [ProducesResponseType(typeof(IReadOnlyList<ChatSessionDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> GetChatSessions()
+        {
+            try
+            {
+                var sessions = await _aiService.GetChatSessionsAsync(GetCurrentUserId());
+                return Ok(sessions);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+
         // GET: api/Ai/chat/{sessionId}/history
         // Retrieves the full message history of a chat session (User + Assistant turns).
         [HttpGet("chat/{sessionId:int}/history")]

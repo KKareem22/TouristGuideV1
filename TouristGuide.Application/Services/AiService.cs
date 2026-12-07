@@ -1,5 +1,6 @@
 using TouristGuide.Application.DTOs.AI;
 using TouristGuide.Application.Interfaces;
+using TouristGuide.Application.Specification;
 using TouristGuide.Domain.Entities;
 using TouristGuide.Domain.Enums;
 using TouristGuide.Domain.Interfaces;
@@ -139,7 +140,7 @@ namespace TouristGuide.Application.Services
         // ─────────────────────────────────────────────────────────────────────
 
         public async Task<ChatResponseDto> SendMessageAsync(
-            string userId, SendMessageDto message)
+     string userId, SendMessageDto message)
         {
             var sessionRepo = _uow.GetRepository<AiChatSession, int>();
             AiChatSession session;
@@ -148,15 +149,21 @@ namespace TouristGuide.Application.Services
             {
                 session = await sessionRepo.GetByIdAsync(message.SessionId.Value)
                           ?? throw new Exception("Chat session not found.");
+
+                if (session.UserId != userId)
+                    throw new UnauthorizedAccessException("You do not have access to this chat session.");
+
+                session.UpdatedAt = DateTime.UtcNow;
+                sessionRepo.Update(session);
             }
             else
             {
                 // Start a new session; title defaults to the first 60 chars of the message
                 session = new AiChatSession
                 {
-                    UserId   = userId,
+                    UserId = userId,
                     IsActive = true,
-                    Title    = message.Content.Length > 60
+                    Title = message.Content.Length > 60
                                ? message.Content[..60] + "…"
                                : message.Content
                 };
@@ -169,8 +176,8 @@ namespace TouristGuide.Application.Services
             msgRepo.Add(new AiChatMessage
             {
                 SessionId = session.Id,
-                Role      = AiMessageRole.User,
-                Content   = message.Content,
+                Role = AiMessageRole.User,
+                Content = message.Content,
                 Timestamp = DateTime.UtcNow
             });
             await _uow.SaveChangesAsync();
@@ -182,8 +189,8 @@ namespace TouristGuide.Application.Services
                 .OrderBy(m => m.Timestamp)
                 .Select(m => new ChatMessageDto
                 {
-                    Role      = m.Role.ToString(),
-                    Content   = m.Content,
+                    Role = m.Role.ToString(),
+                    Content = m.Content,
                     Timestamp = m.Timestamp
                 })
                 .ToList();
@@ -195,8 +202,8 @@ namespace TouristGuide.Application.Services
             msgRepo.Add(new AiChatMessage
             {
                 SessionId = session.Id,
-                Role      = AiMessageRole.Assistant,
-                Content   = reply,
+                Role = AiMessageRole.Assistant,
+                Content = reply,
                 Timestamp = DateTime.UtcNow
             });
             await _uow.SaveChangesAsync();
@@ -204,23 +211,56 @@ namespace TouristGuide.Application.Services
             return new ChatResponseDto
             {
                 SessionId = session.Id,
-                Reply     = reply,
+                Reply = reply,
                 Timestamp = DateTime.UtcNow
             };
         }
 
+        public async Task<IReadOnlyList<ChatSessionDto>> GetChatSessionsAsync(string userId)
+        {
+            var sessionRepo = _uow.GetRepository<AiChatSession, int>();
+            var spec = new ChatSessionsSpecification(userId);
+
+            var sessions = await sessionRepo.GetAllAsync(spec);
+
+            return sessions
+                .Select(s =>
+                {
+                    var lastMsg = s.Messages
+                        .OrderByDescending(m => m.Timestamp)
+                        .FirstOrDefault();
+
+                    return new ChatSessionDto
+                    {
+                        Id = s.Id,
+                        Title = s.Title,
+                        LastMessage = lastMsg?.Content,
+                        UpdatedAt = lastMsg?.Timestamp ?? s.CreatedAt
+                    };
+                })
+                .OrderByDescending(s => s.UpdatedAt)
+                .ToList();
+        }
         public async Task<IReadOnlyList<ChatMessageDto>> GetChatHistoryAsync(
             string userId, int sessionId)
         {
+            var sessionRepo = _uow.GetRepository<AiChatSession, int>();
+            var session = await sessionRepo.GetByIdAsync(sessionId)
+                ?? throw new Exception("Chat session not found.");
+
+            if (session.UserId != userId)
+                throw new UnauthorizedAccessException("You do not have access to this chat session.");
+
             var msgRepo = _uow.GetRepository<AiChatMessage, int>();
-            var all     = await msgRepo.GetAllAsync();
+            var all = await msgRepo.GetAllAsync();
+
             return all
                 .Where(m => m.SessionId == sessionId)
                 .OrderBy(m => m.Timestamp)
                 .Select(m => new ChatMessageDto
                 {
-                    Role      = m.Role.ToString(),
-                    Content   = m.Content,
+                    Role = m.Role.ToString(),
+                    Content = m.Content,
                     Timestamp = m.Timestamp
                 })
                 .ToList();
